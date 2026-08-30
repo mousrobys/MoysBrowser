@@ -1,0 +1,143 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MoysBrowser</title>
+<style>
+  :root { --accent: #00ff88; --bg: #0a0a0c; --panel: rgba(18,18,22,0.85); --txt: #e8e8ee; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: visible; /* строго альбомная ориентация, без поворотов */ }
+  body {
+    background: radial-gradient(1200px 600px at 70% -10%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 60%), var(--bg);
+    color: var(--txt);
+    font-family: "Segoe UI", system-ui, sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    overflow-y: auto;
+    padding-top: 88px; /* запас под верхнюю панель и панель вкладок, чтобы заголовок не обрезался */
+  }
+  .logo {
+    font-size: 46px; font-weight: 800; letter-spacing: 2px; margin-top: 8px; padding-top: 15px;
+    text-shadow: 0 0 24px color-mix(in srgb, var(--accent) 80%, transparent);
+  }
+  .logo b { color: var(--accent); }
+  .tag { opacity: .6; margin-top: 6px; font-size: 13px; letter-spacing: 3px; }
+  .search { margin-top: 26px; width: min(680px, 92vw); display: flex; gap: 8px; }
+  .search input { flex: 1; background: var(--panel); border: 1px solid #2a2a32; color: var(--txt);
+    padding: 14px 18px; border-radius: 14px; font-size: 16px; outline: none; }
+  .search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
+  .search button { background: var(--accent); border: 0; color: #06120c; font-weight: 700; padding: 0 22px;
+    border-radius: 14px; cursor: pointer; font-size: 15px; }
+  .enginebar { margin-top: 12px; display: flex; gap: 8px; align-items: center; font-size: 13px; opacity: .85; }
+  .enginebar select { background: var(--panel); color: var(--txt); border: 1px solid #2a2a32;
+    border-radius: 10px; padding: 6px 12px; outline: none; min-width: 156px; }
+  .grid { margin-top: 34px; width: min(760px, 94vw); display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .tile { background: rgba(0,0,0,0.55); border: 1px solid #23232b; border-radius: 16px; padding: 18px 12px;
+    text-align: center; cursor: pointer; transition: .15s; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .tile:hover { transform: translateY(-3px); border-color: var(--accent); box-shadow: 0 0 10px #00ff88; }
+  .tile img { width: 40px; height: 40px; object-fit: contain; }
+  .tile .lb { font-size: 12px; opacity: .85; }
+  .perf { margin-top: 30px; font-size: 13px; opacity: .85; display: flex; gap: 18px; }
+  .perf b { color: #00ff88; }
+  .hint { opacity: .5; font-size: 12px; margin-top: 30px; margin-bottom: 40px; text-align: center; }
+  @media (max-width: 560px) { .logo { font-size: 34px; } .grid { grid-template-columns: repeat(3, 1fr); } }
+</style>
+</head>
+<body>
+  <div class="logo">MOYS<b>BROW</b>SER</div>
+  <div class="tag">GAMING BROWSER</div>
+
+  <form class="search" onsubmit="doSearch(); return false;">
+    <input id="q" placeholder="Поиск в Google или введите адрес..." autocomplete="off" />
+    <button type="submit">Искать</button>
+  </form>
+
+  <div class="grid" id="dials"></div>
+
+  <div class="perf">
+    <div>CPU: <b id="cpu">—</b></div>
+    <div>RAM: <b id="ram">—</b></div>
+    <div>Вкладок: <b id="tabs">—</b></div>
+  </div>
+
+  <div class="hint">MoysBrowser · чёрная тема · низкое потребление ресурсов · режим Game Mode</div>
+
+  <div id="gameOverlay" style="display:none; position:fixed; top:12px; left:50%; transform:translateX(-50%); background:rgba(0,255,136,0.15); border:1px solid var(--accent); color:var(--accent); padding:8px 20px; border-radius:10px; font-size:13px; font-weight:700; letter-spacing:1px; z-index:9999; backdrop-filter:blur(6px);">GAME MODE ACTIVE</div>
+  <div id="fpsOverlay" style="display:none; position:fixed; bottom:12px; right:12px; background:rgba(0,0,0,0.7); color:#00ff88; padding:6px 12px; border-radius:8px; font-family:Consolas,monospace; font-size:14px; font-weight:700; z-index:9999;"></div>
+
+<script>
+  function post(obj){ window.chrome.webview.postMessage(JSON.stringify(obj)); }
+  var ICONS = {
+  steam: "data:image/svg+xml;base64,PHN2ZyByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+U3RlYW08L3RpdGxlPjxzdHlsZT5wYXRoe2ZpbGw6I2ZmZmZmZn0gQG1lZGlhIChwcmVmZXJzLWNvbG9yLXNjaGVtZTpkYXJrKXtwYXRoe2ZpbGw6IzAwOTlmZn19PC9zdHlsZT48cGF0aCBkPSJNMTEuOTc5IDBDNS42NzggMCAuNTExIDQuODYuMDIyIDExLjAzN2w2LjQzMiAyLjY1OGMuNTQ1LS4zNzEgMS4yMDMtLjU5IDEuOTEyLS41OS4wNjMgMCAuMTI1LjAwNC4xODguMDA2bDIuODYxLTQuMTQyVjguOTFjMC0yLjQ5NSAyLjAyOC00LjUyNCA0LjUyNC00LjUyNCAyLjQ5NCAwIDQuNTI0IDIuMDMxIDQuNTI0IDQuNTI3cy0yLjAzIDQuNTI1LTQuNTI0IDQuNTI1aC0uMTA1bC00LjA3NiAyLjkxMWMwIC4wNTIuMDA0LjEwNS4wMDQuMTU5IDAgMS44NzUtMS41MTUgMy4zOTYtMy4zOSAzLjM5Ni0xLjYzNSAwLTMuMDE2LTEuMTczLTMuMzMxLTIuNzI3TC40MzYgMTUuMjdDMS44NjIgMjAuMzA3IDYuNDg2IDI0IDExLjk3OSAyNGM2LjYyNyAwIDExLjk5OS01LjM3MyAxMS45OTktMTJTMTguNjA1IDAgMTEuOTc5IDB6TTcuNTQgMTguMjFsLTEuNDczLS42MWMuMjYyLjU0My43MTQuOTk5IDEuMzE0IDEuMjUgMS4yOTcuNTM5IDIuNzkzLS4wNzYgMy4zMzItMS4zNzUuMjYzLS42My4yNjQtMS4zMTkuMDA1LTEuOTQ5cy0uNzUtMS4xMjEtMS4zNzctMS4zODNjLS42MjQtLjI2LTEuMjktLjI0OS0xLjg3OC0uMDNsMS41MjMuNjNjLjk1Ni40IDEuNDA5IDEuNSAxLjAwOSAyLjQ1NS0uMzk3Ljk1Ny0xLjQ5NyAxLjQxLTIuNDU0IDEuMDEySDcuNTR6bTExLjQxNS05LjMwM2MwLTEuNjYyLTEuMzUzLTMuMDE1LTMuMDE1LTMuMDE1LTEuNjY1IDAtMy4wMTUgMS4zNTMtMy4wMTUgMy4wMTUgMCAxLjY2NSAxLjM1IDMuMDE1IDMuMDE1IDMuMDE1IDEuNjYzIDAgMy4wMTUtMS4zNSAzLjAxNS0zLjAxNXptLTUuMjczLS4wMDVjMC0xLjI1MiAxLjAxMy0yLjI2NiAyLjI2NS0yLjI2NiAxLjI0OSAwIDIuMjY2IDEuMDE0IDIuMjY2IDIuMjY2IDAgMS4yNTEtMS4wMTcgMi4yNjUtMi4yNjYgMi4yNjUtMS4yNTMgMC0yLjI2NS0xLjAxNC0yLjI2NS0yLjI2NXoiLz48L3N2Zz4=",
+  discord: "data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjNTg2NUYyIiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+RGlzY29yZDwvdGl0bGU+PHBhdGggZD0iTTIwLjMxNyA0LjM2OThhMTkuNzkxMyAxOS43OTEzIDAgMDAtNC44ODUxLTEuNTE1Mi4wNzQxLjA3NDEgMCAwMC0uMDc4NS4wMzcxYy0uMjExLjM3NTMtLjQ0NDcuODY0OC0uNjA4MyAxLjI0OTUtMS44NDQ3LS4yNzYyLTMuNjgtLjI3NjItNS40ODY4IDAtLjE2MzYtLjM5MzMtLjQwNTgtLjg3NDItLjYxNzctMS4yNDk1YS4wNzcuMDc3IDAgMDAtLjA3ODUtLjAzNyAxOS43MzYzIDE5LjczNjMgMCAwMC00Ljg4NTIgMS41MTUuMDY5OS4wNjk5IDAgMDAtLjAzMjEuMDI3N0MuNTMzNCA5LjA0NTgtLjMxOSAxMy41Nzk5LjA5OTIgMTguMDU3OGEuMDgyNC4wODI0IDAgMDAuMDMxMi4wNTYxYzIuMDUyOCAxLjUwNzYgNC4wNDEzIDIuNDIyOCA1Ljk5MjkgMy4wMjk0YS4wNzc3LjA3NzcgMCAwMC4wODQyLS4wMjc2Yy40NjE2LS42MzA0Ljg3MzEtMS4yOTUyIDEuMjI2LTEuOTk0MmEuMDc2LjA3NiAwIDAwLS4wNDE2LS4xMDU3Yy0uNjUyOC0uMjQ3Ni0xLjI3NDMtLjU0OTUtMS44NzIyLS44OTIzYS4wNzcuMDc3IDAgMDEtLjAwNzYtLjEyNzdjLjEyNTgtLjA5NDMuMjUxNy0uMTkyMy4zNzE4LS4yOTE0YS4wNzQzLjA3NDMgMCAwMS4wNzc2LS4wMTA1YzMuOTI3OCAxLjc5MzMgOC4xOCAxLjc5MzMgMTIuMDYxNCAwYS4wNzM5LjA3MzkgMCAwMS4wNzg1LjAwOTVjLjEyMDIuMDk5LjI0Ni4xOTgxLjM3MjguMjkyNGEuMDc3LjA3NyAwIDAxLS4wMDY2LjEyNzYgMTIuMjk4NiAxMi4yOTg2IDAgMDEtMS44NzMuODkxNC4wNzY2LjA3NjYgMCAwMC0uMDQwNy4xMDY3Yy4zNjA0LjY5OC43NzE5IDEuMzYyOCAxLjIyNSAxLjk5MzJhLjA3Ni4wNzYgMCAwMC4wODQyLjAyODZjMS45NjEtLjYwNjcgMy45NDk1LTEuNTIxOSA2LjAwMjMtMy4wMjk0YS4wNzcuMDc3IDAgMDAuMDMxMy0uMDU1MmMuNTAwNC01LjE3Ny0uODM4Mi05LjY3MzktMy41NDg1LTEzLjY2MDRhLjA2MS4wNjEgMCAwMC0uMDMxMi0uMDI4NnpNOC4wMiAxNS4zMzEyYy0xLjE4MjUgMC0yLjE1NjktMS4wODU3LTIuMTU2OS0yLjQxOSAwLTEuMzMzMi45NTU1LTIuNDE4OSAyLjE1Ny0yLjQxODkgMS4yMTA4IDAgMi4xNzU3IDEuMDk1MiAyLjE1NjggMi40MTkgMCAxLjMzMzItLjk1NTUgMi40MTg5LTIuMTU2OSAyLjQxODl6bTcuOTc0OCAwYy0xLjE4MjUgMC0yLjE1NjktMS4wODU3LTIuMTU2OS0yLjQxOSAwLTEuMzMzMi45NTU0LTIuNDE4OSAyLjE1NjktMi40MTg5IDEuMjEwOCAwIDIuMTc1NyAxLjA5NTIgMi4xNTY4IDIuNDE5IDAgMS4zMzMyLS45NDYgMi40MTg5LTIuMTU2OCAyLjQxODlaIi8+PC9zdmc+",
+  epicgames: "data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMzEzMTMxIiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+RXBpYyBHYW1lczwvdGl0bGU+PHBhdGggZD0iTTMuNTM3IDBDMi4xNjUgMCAxLjY2LjUwNiAxLjY2IDEuODc5VjE4LjQ0YTQuMjYyIDQuMjYyIDAgMDAuMDIuNDMzYy4wMzEuMy4wMzcuNTkuMzE2LjkyLjAyNy4wMzMuMzExLjI0NS4zMTEuMjQ1LjE1My4wNzUuMjU4LjEzLjQzLjJsOC4zMzUgMy40OTFjLjQzMy4xOTkuNjE0LjI3Ni45MjguMjdoLjAwMmMuMzE0LjAwNi40OTUtLjA3MS45MjgtLjI3bDguMzM1LTMuNDkyYy4xNzItLjA3LjI3Ny0uMTI0LjQzLS4yIDAgMCAuMjg0LS4yMTEuMzExLS4yNDMuMjgtLjMzLjI4NS0uNjIxLjMxNi0uOTJhNC4yNjEgNC4yNjEgMCAwMC4wMi0uNDM0VjEuODc5YzAtMS4zNzMtLjUwNi0xLjg4LTEuODc4LTEuODh6bTEzLjM2NiAzLjExaC42OGMxLjEzOCAwIDEuNjg4LjU1MyAxLjY4OCAxLjY5NnYxLjg4aC0xLjM3NHYtMS44YzAtLjM2OS0uMTctLjU0LS41MjMtLjU0aC0uMjM1Yy0uMzY3IDAtLjUzNy4xNy0uNTM3LjUzOXY1LjgxYzAgLjM2OS4xNy41NC41MzcuNTRoLjI2MmMuMzUzIDAgLjUyMy0uMTcxLjUyMy0uNTRWOC42MTloMS4zNzN2Mi4xNDNjMCAxLjE0NC0uNTYyIDEuNzEtMS43IDEuNzFoLS42OTRjLTEuMTM4IDAtMS43LS41NjYtMS43LTEuNzFWNC44MmMwLTEuMTQ0LjU2Mi0xLjcwOSAxLjctMS43MDl6bS0xMi4xODYuMDhoMy4xMTR2MS4yNzRINi4xMTd2Mi42MDNoMS42NDh2MS4yNzVINi4xMTd2Mi43NzRoMS43NHYxLjI3NWgtMy4xNHptMy44MTYgMGgyLjE5OGMxLjEzOCAwIDEuNy41NjQgMS43IDEuNzA4djIuNDQ1YzAgMS4xNDQtLjU2MiAxLjcxLTEuNyAxLjcxaC0uNzk5djMuMzM4aC0xLjR6bTQuNTMgMGgxLjR2OS4yMDFoLTEuNHptLTMuMTMgMS4yMzV2My4zOTJoLjU3NWMuMzU0IDAgLjUyMy0uMTcxLjUyMy0uNTRWNC45NjVjMC0uMzY4LS4xNy0uNTQtLjUyMy0uNTR6bS0zLjc0IDEwLjE0N2ExLjcwOCAxLjcwOCAwIDAxLjU5MS4xMDggMS43NDUgMS43NDUgMCAwMS40OS4yOTlsLS40NTIuNTQ2YTEuMjQ3IDEuMjQ3IDAgMDAtLjMwOC0uMTk1LjkxLjkxIDAgMDAtLjM2My0uMDY4LjY1OC42NTggMCAwMC0uMjguMDYuNzAzLjcwMyAwIDAwLS4yMjQuMTYzLjc4My43ODMgMCAwMC0uMTUxLjI0My43OTkuNzk5IDAgMDAtLjA1Ni4yOTl2LjAwOGEuODUyLjg1MiAwIDAwLjA1Ni4zMS43LjcgMCAwMC4xNTcuMjQ1LjczNi43MzYgMCAwMC4yMzguMTYuNzc0Ljc3NCAwIDAwLjMwMy4wNTguNzkuNzkgMCAwMC40NDUtLjExNnYtLjMzOWgtLjU0OHYtLjU2NUg3LjM3djEuMjU1YTIuMDE5IDIuMDE5IDAgMDEtLjUyNC4zMDcgMS43ODkgMS43ODkgMCAwMS0uNjgzLjEyMyAxLjY0MiAxLjY0MiAwIDAxLS42MDItLjEwNyAxLjQ2IDEuNDYgMCAwMS0uNDc4LS4zIDEuMzcxIDEuMzcxIDAgMDEtLjMxOC0uNDU1IDEuNDM4IDEuNDM4IDAgMDEtLjExNS0uNTh2LS4wMDhhMS40MjYgMS40MjYgMCAwMS4xMTMtLjU3IDEuNDQ5IDEuNDQ5IDAgMDEuMzEyLS40NiAxLjQxOCAxLjQxOCAwIDAxLjQ3NC0uMzA5IDEuNTggMS41OCAwIDAxLjU5OC0uMTExIDEuNzA4IDEuNzA4IDAgMDEuMDQ1IDB6bTExLjk2My4wMDhhMi4wMDYgMi4wMDYgMCAwMS42MTIuMDk0IDEuNjEgMS42MSAwIDAxLjUwNy4yNzdsLS4zODYuNTQ2YTEuNTYyIDEuNTYyIDAgMDAtLjM5LS4yMDUgMS4xNzggMS4xNzggMCAwMC0uMzg4LS4wNy4zNDcuMzQ3IDAgMDAtLjIwOC4wNTIuMTU0LjE1NCAwIDAwLS4wNy4xMjd2LjAwOGEuMTU4LjE1OCAwIDAwLjAyMi4wODQuMTk4LjE5OCAwIDAwLjA3Ni4wNjYuODMxLjgzMSAwIDAwLjE0Ny4wNmMuMDYyLjAyLjE0LjA0LjIzNi4wNjFhMy4zODkgMy4zODkgMCAwMS40My4xMjIgMS4yOTIgMS4yOTIgMCAwMS4zMjguMTcuNjc4LjY3OCAwIDAxLjIwNy4yNC43MzkuNzM5IDAgMDEuMDcxLjMzN3YuMDA4YS44NjUuODY1IDAgMDEtLjA4MS4zODIuODIuODIgMCAwMS0uMjI5LjI4NSAxLjAzMiAxLjAzMiAwIDAxLS4zNTMuMTggMS42MDYgMS42MDYgMCAwMS0uNDYuMDYxIDIuMTYgMi4xNiAwIDAxLS43MS0uMTE2IDEuNzE4IDEuNzE4IDAgMDEtLjU5My0uMzQ2bC40My0uNTE0Yy4yNzcuMjIzLjU3OC4zMzUuOS4zMzVhLjQ1Ny40NTcgMCAwMC4yMzYtLjA1LjE1Ny4xNTcgMCAwMC4wODItLjE0MnYtLjAwOGEuMTUuMTUgMCAwMC0uMDItLjA3Ny4yMDQuMjA0IDAgMDAtLjA3My0uMDY2Ljc1My43NTMgMCAwMC0uMTQzLS4wNjIgMi40NSAyLjQ1IDAgMDAtLjIzMy0uMDYyIDUuMDM2IDUuMDM2IDAgMDEtLjQxMy0uMTEzIDEuMjYgMS4yNiAwIDAxLS4zMzEtLjE2LjcyLjcyIDAgMDEtLjIyMi0uMjQzLjczLjczIDAgMDEtLjA4Mi0uMzZ2LS4wMDhhLjg2My44NjMgMCAwMS4wNzQtLjM1OS43OTQuNzk0IDAgMDEuMjE0LS4yODMgMS4wMDcgMS4wMDcgMCAwMS4zNC0uMTg1IDEuNDIzIDEuNDIzIDAgMDEuNDQ4LS4wNjYgMi4wMDYgMi4wMDYgMCAwMS4wMjUgMHptLTkuMzU4LjAyNWguNzQybDEuMTgzIDIuODFoLS44MjVsLS4yMDMtLjQ5OUg4LjYyM2wtLjE5OC40OThoLS44MXptMi4xOTcuMDJoLjgxNGwuNjYzIDEuMDguNjYzLTEuMDhoLjgxNHYyLjc5aC0uNzY2di0xLjYwMmwtLjcxMSAxLjA5MWgtLjAxNmwtLjcwNy0xLjA4M3YxLjU5M2gtLjc1NHptMy40NjkgMGgyLjIzNXYuNjU4aC0xLjQ3M3YuNDIyaDEuMzM0di42MWgtMS4zMzR2LjQ0MmgxLjQ5M3YuNjU4aC0yLjI1NXptLTUuMy44OTdsLS4zMTUuNzkzaC42MjR6bS0xLjE0NSA1LjE5aDguMDE0bC00LjA5IDEuMzQ4eiIvPjwvc3ZnPg==",
+  youtube: "data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjRkYwMDAwIiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+WW91VHViZTwvdGl0bGU+PHBhdGggZD0iTTIzLjQ5OCA2LjE4NmEzLjAxNiAzLjAxNiAwIDAgMC0yLjEyMi0yLjEzNkMxOS41MDUgMy41NDUgMTIgMy41NDUgMTIgMy41NDVzLTcuNTA1IDAtOS4zNzcuNTA1QTMuMDE3IDMuMDE3IDAgMCAwIC41MDIgNi4xODZDMCA4LjA3IDAgMTIgMCAxMnMwIDMuOTMuNTAyIDUuODE0YTMuMDE2IDMuMDE2IDAgMCAwIDIuMTIyIDIuMTM2YzEuODcxLjUwNSA5LjM3Ni41MDUgOS4zNzYuNTA1czcuNTA1IDAgOS4zNzctLjUwNWEzLjAxNSAzLjAxNSAwIDAgMCAyLjEyMi0yLjEzNkMyNCAxNS45MyAyNCAxMiAyNCAxMnMwLTMuOTMtLjUwMi01LjgxNHpNOS41NDUgMTUuNTY4VjguNDMyTDE1LjgxOCAxMmwtNi4yNzMgMy41Njh6Ii8+PC9zdmc+",
+  x: "data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMDAwMDAwIiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+WDwvdGl0bGU+PHBhdGggZD0iTTE0LjIzNCAxMC4xNjIgMjIuOTc3IDBoLTIuMDcybC03LjU5MSA4LjgyNEw3LjI1MSAwSC4yNThsOS4xNjggMTMuMzQzTC4yNTggMjRIMi4zM2w4LjAxNi05LjMxOEwxNi43NDkgMjRoNi45OTN6bS0yLjgzNyAzLjI5OS0uOTI5LTEuMzI5TDMuMDc2IDEuNTZoMy4xODJsNS45NjUgOC41MzIuOTI5IDEuMzI5IDcuNzU0IDExLjA5aC0zLjE4MnoiLz48L3N2Zz4=",
+  twitch: "data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjOTE0NkZGIiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+VHdpdGNoPC90aXRsZT48cGF0aCBkPSJNMTEuNTcxIDQuNzE0aDEuNzE1djUuMTQzSDExLjU3em00LjcxNSAwSDE4djUuMTQzaC0xLjcxNHpNNiAwTDEuNzE0IDQuMjg2djE1LjQyOGg1LjE0M1YyNGw0LjI4Ni00LjI4NmgzLjQyOEwyMi4yODYgMTJWMHptMTQuNTcxIDExLjE0M2wtMy40MjggMy40MjhoLTMuNDI5bC0zIDN2LTNINi44NTdWMS43MTRoMTMuNzE0WiIvPjwvc3ZnPg==",
+  spotify: "data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMUVENzYwIiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+U3BvdGlmeTwvdGl0bGU+PHBhdGggZD0iTTEyIDBDNS40IDAgMCA1LjQgMCAxMnM1LjQgMTIgMTIgMTIgMTItNS40IDEyLTEyUzE4LjY2IDAgMTIgMHptNS41MjEgMTcuMzRjLS4yNC4zNTktLjY2LjQ4LTEuMDIxLjI0LTIuODItMS43NC02LjM2LTIuMTAxLTEwLjU2MS0xLjE0MS0uNDE4LjEyMi0uNzc5LS4xNzktLjg5OS0uNTM5LS4xMi0uNDIxLjE4LS43OC41NC0uOSA0LjU2LTEuMDIxIDguNTItLjYgMTEuNjQgMS4zMi40Mi4xOC40NzkuNjU5LjMwMSAxLjAyem0xLjQ0LTMuM2MtLjMwMS40Mi0uODQxLjYtMS4yNjIuMy0zLjIzOS0xLjk4LTguMTU5LTIuNTgtMTEuOTM5LTEuMzgtLjQ3OS4xMi0xLjAyLS4xMi0xLjE0LS42LS4xMi0uNDguMTItMS4wMjEuNi0xLjE0MUM5LjYgOS45IDE1IDEwLjU2MSAxOC43MiAxMi44NGMuMzYxLjE4MS41NC43OC4yNDEgMS4yem0uMTItMy4zNkMxNS4yNCA4LjQgOC44MiA4LjE2IDUuMTYgOS4zMDFjLS42LjE3OS0xLjItLjE4MS0xLjM4LS43MjEtLjE4LS42MDEuMTgtMS4yLjcyLTEuMzgxIDQuMjYtMS4yNiAxMS4yOC0xLjAyIDE1LjcyMSAxLjYyMS41MzkuMy43MTkgMS4wMi40MTkgMS41Ni0uMjk5LjQyMS0xLjAyLjU5OS0xLjU1OS4zeiIvPjwvc3ZnPg==",
+  gear: "data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgMjQgMjQiIGZpbGw9IiMwMGZmODgiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHBhdGggZD0iTTE5LjE0IDEyLjk0Yy4wNC0uMzEuMDYtLjYzLjA2LS45NHMtLjAyLS42My0uMDYtLjk0bDIuMDMtMS41OGEuNS41IDAgMCAwIC4xMi0uNjRsLTEuOTItMy4zMmEuNS41IDAgMCAwLS42MS0uMjJsLTIuMzkuOTZhNy4wMyA3LjAzIDAgMCAwLTEuNjItLjk0bC0uMzYtMi41NGEuNS41IDAgMCAwLS41LS40MmgtMy44NGEuNS41IDAgMCAwLS41LjQybC0uMzYgMi41NGMtLjU5LjI0LTEuMTMuNTYtMS42Mi45NGwtMi4zOS0uOTZhLjUuNSAwIDAgMC0uNjEuMjJMMi42OSA4Ljg0YS41LjUgMCAwIDAgLjEyLjY0bDIuMDMgMS41OGMtLjA0LjMxLS4wNi42My0uMDYuOTRzLjAyLjYzLjA2Ljk0bC0yLjAzIDEuNThhLjUuNSAwIDAgMC0uMTIuNjRsMS45MiAzLjMyYy4xNC4yNC40My4zNC42OS4yMmwyLjM5LS45NmMuNDkuMzggMS4wMy43IDEuNjIuOTRsLjM2IDIuNTRjLjA1LjI0LjI1LjQyLjUuNDJoMy44NGMuMjUgMCAuNDUtLjE4LjUtLjQybC4zNi0yLjU0Yy41OS0uMjQgMS4xMy0uNTYgMS42Mi0uOTRsMi4zOS45NmMuMjYuMTIuNTUuMDIuNjktLjIybDEuOTItMy4zMmEuNS41IDAgMCAwLS4xMi0uNjRsLTIuMDMtMS41OHpNMTIgMTUuNUEzLjUgMy41IDAgMSAxIDEyIDguNWEzLjUgMy41IDAgMCAxIDAgN3oiLz48L3N2Zz4="
+};
+  // Логотипы вшиты как data:URI выше — грузятся мгновенно, без сети
+  var dials = [
+    {lb:'Steam',     url:'https://store.steampowered.com',  ic:ICONS.steam},
+    {lb:'Discord',   url:'https://discord.com',                ic:ICONS.discord},
+    {lb:'Epic Games',url:'https://store.epicgames.com',        ic:ICONS.epicgames},
+    {lb:'YouTube',   url:'https://youtube.com',                ic:ICONS.youtube},
+    {lb:'X',         url:'https://x.com',                      ic:ICONS.x},
+    {lb:'Twitch',    url:'https://twitch.tv',                  ic:ICONS.twitch},
+    {lb:'Spotify',   url:'https://open.spotify.com',           ic:ICONS.spotify},
+    {lb:'Настройки', url:'settings://',                        ic:ICONS.gear}
+  ];
+  function renderDials(extraSites){
+    var d = document.getElementById('dials');
+    d.innerHTML = '';
+    dials.forEach(function(x){
+      var el = document.createElement('div'); el.className='tile';
+      el.innerHTML = '<img src="'+x.ic+'" alt="'+x.lb+'" loading="lazy" />' + '<div class="lb">'+x.lb+'</div>';
+      el.onclick = function(){ post({a:'goto', url:x.url}); };
+      d.appendChild(el);
+    });
+    if(extraSites && extraSites.length){
+      extraSites.forEach(function(x){
+        var el = document.createElement('div'); el.className='tile';
+        var domain = '';
+        try { domain = new URL(x.url).hostname; } catch(e){ domain = x.url; }
+        var iconSrc = x.icon || 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgdmlld0JveD0iMCAwIDQwIDQwIj48cmVjdCB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHJ4PSI4IiBmaWxsPSIjMTkxYTIyIi8+PHRleHQgeD0iMjAiIHk9IjI2IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjMDAwIiBmb250LXNpemU9IjIyIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiI+KzwvdGV4dD48L3N2Zz4=';
+        el.innerHTML = '<img src="'+iconSrc+'" alt="'+x.title+'" loading="lazy" style="width:40px;height:40px;object-fit:contain;" />' + '<div class="lb">'+x.title+'</div>';
+        el.onclick = function(){ post({a:'goto', url:x.url}); };
+        d.appendChild(el);
+      });
+    }
+  }
+  renderDials([]);
+
+  function doSearch(){
+    var q = document.getElementById('q').value.trim();
+    if(!q) return;
+    post({a:'search', q:q});
+  }
+
+  window.chrome.webview.addEventListener('message', function(e){
+    var m = JSON.parse(e.data);
+    if(m.a === 'perf'){
+      document.getElementById('cpu').textContent = m.cpu.toFixed(0)+'%';
+      document.getElementById('ram').textContent = m.ram+' MB';
+      document.getElementById('tabs').textContent = m.tabs;
+    } else if(m.a === 'accent'){
+      document.documentElement.style.setProperty('--accent', m.color);
+    } else if(m.a === 'gameOverlay'){
+      var ov = document.getElementById('gameOverlay');
+      if(m.on){ ov.style.display='flex'; } else { ov.style.display='none'; }
+    } else if(m.a === 'fps'){
+      var fl = document.getElementById('fpsOverlay');
+      if(fl){ fl.textContent='FPS '+m.v; fl.style.display='block'; }
+    } else if(m.a === 'customSites'){
+      renderDials(m.sites);
+    }
+  });
+  post({a:'getAccent'});
+  post({a:'getCustomSites'});
+</script>
+</body>
+</html>
+
